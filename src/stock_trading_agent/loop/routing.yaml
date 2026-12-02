@@ -1,0 +1,92 @@
+# free signals: https://194-242-56-10.sslip.io/m/gh
+# 意图路由默认表（YAML 确定性查表，零 LLM；方案 §10② routing 积木 C-76）。
+# kind → 任务模板：prompt 以 /vibe-stock <code> 形态拉起 Skill（F-49）；
+# budget_usd / max_turns 每任务必填（NR-4）；allowed_tools 精确白名单（F-24）。
+# 支持用户路径覆盖（router.load_table(path)）；修改判据只许收严。
+defaults:
+  sentinel_budget_usd: 1000.0   # 订阅形态高位哨兵（D2①：旗标在场性满足 NR-4，数值闸在 budget.gate）
+  max_turns_default: 40
+
+zero_llm:                        # 零 LLM 分派（§10②：T0→本地通知、T1→diagnose prepare）
+  t0_event: local_notify
+  t1_refresh: diagnose_prepare
+
+routes:
+  - kind: diagnose_full
+    task_kind: diagnose_full
+    prompt_template: "/vibe-stock {code} --full"
+    schema_ref: opinion
+    budget_usd: 5.0
+    max_turns: 40
+    allowed_tools: [Read, Write, Edit, Glob, Grep, Bash]
+  - kind: diagnose_quick
+    task_kind: diagnose_quick
+    prompt_template: "/vibe-stock {code}"
+    schema_ref: opinion
+    budget_usd: 2.0
+    max_turns: 20
+    allowed_tools: [Read, Write, Glob, Grep, Bash]
+  - kind: monitor_review
+    task_kind: monitor_review
+    prompt_template: |
+      盯盘复核 {code}（T2）。按 vibe-stock 07 盯盘子技能 T2 复核链执行：重放该股过门意见 →
+      按触发事实机械覆写 risk → adjudicate 原命令重裁决（NR-1：未重裁决不得出卡；意见数据日
+      非今日或有效意见不足 2 条时先重产意见）。输入指针（只读，缺失即如实说明、勿臆造）：
+      当日 context-pack 于 ~/.vibe-stock/agent/runs/当日/t1/{code}/context-pack.md；
+      该股当日事件于 ~/.vibe-stock/monitor/events/；最新 opinions/evidence 在 vibe-stock
+      报告工作目录自行定位。写者纪律：禁写 monitor/advice/（卡由编排写入）与
+      signals.json（写者恒为 vibe-stock 脚本）。结构化输出按 schema：能履约 NR-1 时
+      outcome=card（candidate_action 用五档枚举逐字；T+1 可卖只给百分比与档位词，
+      份额原值禁入任何输出）；无法履约时 outcome=facts_only 并给 facts_note（纯事实，
+      无候选动作）。
+    schema_ref: advice
+    budget_usd: 1.0
+    max_turns: 12
+    allowed_tools: [Read, Write, Glob, Grep, Bash]  # NR-1 硬前置：adjudicate 重裁决需 Bash、risk 覆写需 Write（0.0.4 修错，见 12-orchestration §②）
+  - kind: batch_wave
+    task_kind: batch_wave
+    prompt_template: "批量波次 {code}"
+    schema_ref: opinion
+    budget_usd: 8.0
+    max_turns: 60
+    allowed_tools: [Read, Write, Edit, Glob, Grep, Bash]
+  - kind: paper_confirm
+    task_kind: paper_confirm
+    prompt_template: "模拟盘逐笔确认 {code}"
+    schema_ref: fill
+    budget_usd: 0.5
+    max_turns: 8
+    allowed_tools: [Read, Glob, Grep]
+  - kind: briefing_review
+    task_kind: briefing_review
+    prompt_template: "盘前晨报/盘后复盘 {code}"
+    schema_ref: briefing
+    budget_usd: 1.0
+    max_turns: 12
+    allowed_tools: [Read, Glob, Grep, Bash]
+  - kind: briefing_morning
+    task_kind: briefing_morning
+    prompt_template: |
+      盘前晨报 {code}（briefing_morning，am 槽）。基于该股最新在册信号与关键价位、
+      近期事件台账（~/.vibe-stock/monitor/events/ 与 outlook 日表，只读），
+      生成盘前视角晨报：今日关注位与待复核事项。纪律：行动项措辞限定「复核」
+      （禁买入/卖出/加仓/减仓/清仓等指令词，R7）；禁读模拟台账（脱敏）；
+      零数量词（份额/手数禁入任何输出，NR-5）；输出按 schema（briefing 正文 +
+      action_items 字符串数组 + disclaimer）。
+    schema_ref: briefing
+    budget_usd: 1.0
+    max_turns: 12
+    allowed_tools: [Read, Glob, Grep, Bash]
+  - kind: briefing_evening
+    task_kind: briefing_evening
+    prompt_template: |
+      盘后复盘 {code}（briefing_evening，pm 槽）。基于该股当日事件台账
+      （~/.vibe-stock/monitor/events/ 当日文件，只读）、收盘复核结论（如有）与
+      最新在册信号，生成盘后视角复盘：当日触发事件回顾、降档事实核对、
+      明日待复核事项。纪律：行动项措辞限定「复核」（禁指令词，R7）；
+      禁读模拟台账（脱敏）；零数量词（NR-5）；输出按 schema
+      （briefing 正文 + action_items 字符串数组 + disclaimer）。
+    schema_ref: briefing
+    budget_usd: 1.0
+    max_turns: 12
+    allowed_tools: [Read, Glob, Grep, Bash]

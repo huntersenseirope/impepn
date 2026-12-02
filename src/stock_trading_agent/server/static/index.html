@@ -1,0 +1,793 @@
+<!-- 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="htmx-config" content='{"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true}]}'>
+<title>Stock Trading Agent</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="/vendor/htmx.min.js"></script>
+<script src="/vendor/sse.js"></script>
+<style>
+:root {
+/* ═══ 1/3 Primitive（原始值层：全库唯一 hex/px 字面落点；规范 docs/specs/14-design-system.md）═══ */
+--px-bg-0:#0B0E14; --px-bg-1:#12161F; --px-bg-2:#171C27; --px-bg-3:#1C2230;
+--px-txt-1:#E9EDF5; --px-txt-2:#A9B4C8; --px-txt-3:#8792A6; --px-txt-4:#7E8AA5;
+--px-red:#FF6B6B; --px-red-hi:#FF8A80; --px-green:#3DCE96; --px-green-hi:#5EE0AC;
+--px-blue:#6C9EFF; --px-blue-hi:#9DBAFF; --px-amber:#F0B35C; --px-grey:#9AA6BC;
+--px-white:#FFFFFF; --px-black:#000000;
+--px-btn-1:#7EABFF; --px-btn-2:#5F92F2; --px-step-2:#4E7FE8;
+--px-nr2-1:#FFB4B4; --px-nr2-2:#FFD0D0; --px-evrisk:#D9A0A0;
+/* 字号 9 档 */
+--fs-10:10px; --fs-11:11px; --fs-12:12px; --fs-13:13px; --fs-14:14px;
+--fs-16:16px; --fs-17:17px; --fs-19:19px; --fs-26:26px;
+/* 圆角 5 档（50% 圆点为形状非档位，白名单字面）*/
+--r-xs:4px; --r-sm:6px; --r-md:8px; --r-lg:10px; --r-full:999px;
+/* 间距 7 档（4px 基；既有 padding/margin/gap 不回溯迁移，13px 密度基因字面保留）*/
+--sp-1:2px; --sp-2:4px; --sp-3:6px; --sp-4:8px; --sp-5:10px; --sp-6:12px; --sp-7:16px;
+/* 阴影三档 + glow 四枚（color-mix 构造，零 rgba）*/
+--sh-1:0 1px 0 color-mix(in srgb,var(--px-white) 2%,transparent) inset,0 10px 30px color-mix(in srgb,var(--px-black) 28%,transparent);
+--sh-2:0 4px 14px color-mix(in srgb,var(--px-blue) 28%,transparent),inset 0 1px 0 color-mix(in srgb,var(--px-white) 25%,transparent);
+--sh-3:0 0 0 3px color-mix(in srgb,var(--px-blue) 25%,transparent);
+--glow-up:0 0 8px color-mix(in srgb,var(--px-red) 70%,transparent);
+--glow-dn:0 0 8px color-mix(in srgb,var(--px-green) 70%,transparent);
+--glow-warn:0 0 8px color-mix(in srgb,var(--px-amber) 70%,transparent);
+--glow-acc:0 0 18px color-mix(in srgb,var(--px-blue) 35%,transparent);
+/* 动效 */
+--dur-fast:120ms; --dur-slow:180ms; --ease-std:ease-in-out;
+/* ═══ 2/3 Semantic（30 个既有名 = 向后兼容层：名与计算值双不动；组件类/panel.py 引用零改）═══ */
+--bg0:var(--px-bg-0); --bg1:var(--px-bg-1); --bg2:var(--px-bg-2); --bg3:var(--px-bg-3);
+--line:color-mix(in srgb,var(--px-white) 8%,transparent);
+--line2:color-mix(in srgb,var(--px-white) 14%,transparent);
+--t1:var(--px-txt-1); --t2:var(--px-txt-2); --t3:var(--px-txt-3); --t4:var(--px-txt-4);
+--up:var(--px-red); --up2:var(--px-red-hi);
+--upbg:color-mix(in srgb,var(--px-red) 11%,transparent);
+--upln:color-mix(in srgb,var(--px-red) 34%,transparent);
+--dn:var(--px-green); --dn2:var(--px-green-hi);
+--dnbg:color-mix(in srgb,var(--px-green) 11%,transparent);
+--dnln:color-mix(in srgb,var(--px-green) 34%,transparent);
+--hold:var(--px-grey);
+--holdbg:color-mix(in srgb,var(--px-grey) 11%,transparent);
+--holdln:color-mix(in srgb,var(--px-grey) 30%,transparent);
+--acc:var(--px-blue); --acc2:var(--px-blue-hi);
+--accbg:color-mix(in srgb,var(--px-blue) 12%,transparent);
+--accln:color-mix(in srgb,var(--px-blue) 36%,transparent);
+--warn:var(--px-amber);
+--warnbg:color-mix(in srgb,var(--px-amber) 11%,transparent);
+--warnln:color-mix(in srgb,var(--px-amber) 36%,transparent);
+--mono:ui-monospace,'SF Mono','Cascadia Mono',Menlo,Consolas,'Roboto Mono',monospace;
+--sans:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif;
+/* ═══ 3/3 Component（组件级 token；变体经作用域覆写入口）═══ */
+--inp-bg:var(--bg3); --inp-bd:var(--line2);
+--btn-grad:linear-gradient(180deg,var(--px-btn-1),var(--px-btn-2)); --btn-fg:var(--bg0);
+--step-cur-grad:linear-gradient(180deg,var(--acc),var(--px-step-2));
+--nr2-fg:var(--px-nr2-1); --nr2-fg-em:var(--px-nr2-2); --ev-risk-fg:var(--px-evrisk);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--sans);background:var(--bg0);color:var(--t1);display:flex;flex-direction:column;min-height:100vh}
+a{color:var(--acc);text-decoration:none;transition:color var(--dur-fast) var(--ease-std)}
+a:hover{color:var(--acc2)}
+button{cursor:pointer}
+h1{font-size:var(--fs-19);font-weight:700;letter-spacing:.3px}
+table{border-collapse:collapse;width:100%}
+@keyframes pu{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--px-red) 40%,transparent)}70%{box-shadow:0 0 0 6px color-mix(in srgb,var(--px-red) 0%,transparent)}100%{box-shadow:var(--glow-up)}}
+
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.1px}
+/* ── 顶栏（0.0.41 v2 柔和胶囊：七签收为内容宽分段槽，macOS 式克制质感） ── */
+.top{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:var(--sp-7);height:52px;padding:0 22px;
+  background:color-mix(in srgb,var(--bg1) 86%,transparent);-webkit-backdrop-filter:blur(var(--sp-7));backdrop-filter:blur(var(--sp-7));border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:var(--sp-4);font-size:var(--fs-14);font-weight:600;letter-spacing:.2px;white-space:nowrap;color:var(--t1)}
+/* 分段槽：内容自宽承托轨道（bg2 底 + 发丝环 + 全圆角），右侧 auto 让位状态徽标 */
+.tabs{display:flex;align-items:center;gap:var(--sp-1);flex:none;min-width:0;margin-right:auto;
+  padding:var(--sp-1) var(--sp-2);border-radius:var(--r-full);background:var(--bg2);box-shadow:inset 0 0 0 1px var(--line)}
+/* 胶囊签：静息透明隐入槽内等宽居中，状态间零抖动 */
+.tab{display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-3);height:calc(var(--sp-7) + var(--sp-6));
+  padding:0 var(--sp-6);border:none;background:transparent;border-radius:var(--r-full);
+  font-size:var(--fs-13);font-weight:500;line-height:1;white-space:nowrap;color:var(--t3);cursor:pointer;
+  transition:background-color var(--dur-fast) var(--ease-std),color var(--dur-fast) var(--ease-std),box-shadow var(--dur-slow) var(--ease-std)}
+.tab:not(.on):hover{color:var(--t1);background:color-mix(in srgb,var(--t1) 4%,transparent)}
+.tab:not(.on):active{color:var(--t1);background:color-mix(in srgb,var(--t1) 8%,transparent)}
+/* 当前页：柔和蓝胶囊 + 亮蓝文字 + sh-2 蓝光内高光，无描边 */
+.tab.on{color:var(--acc2);background:var(--accbg);box-shadow:var(--sh-2)}
+.tab:focus-visible{outline:none;box-shadow:var(--sh-3)}
+.top-r{display:flex;align-items:center;gap:var(--sp-5);white-space:nowrap}
+.phase{display:inline-flex;align-items:center;gap:var(--sp-3);font-size:var(--fs-12);font-weight:600;padding:3px 11px;border-radius:var(--r-full)}
+.phase-live{color:var(--up2);border:1px solid var(--upln);background:var(--upbg)}
+.pd{width:7px;height:7px;border-radius:50%}
+.pd-live{background:var(--up);box-shadow:var(--glow-up);animation:pu 2.2s ease-out infinite}
+
+
+
+/* ── 布局 ── */
+/* 0.0.38 补 min-height:0：main 的 min-content（③ screen/⑦ 列全量内容）会把 main 撑过
+   可用高致 body 滚（双滚动条复发）；解锁收缩后各页滚位（scrollhost/screen overflow）接管 */
+main{width:100%;max-width:1400px;margin:0 auto;padding:18px 22px 0;flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--sp-6)}
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--sp-6)}
+.hero h1{font-size:var(--fs-19);font-weight:700;letter-spacing:.3px}
+.hero .sub{font-size:var(--fs-12);color:var(--t3);margin-top:2px}
+.hero-r{display:flex;gap:var(--sp-4);align-items:center}
+.metachip{font:500 var(--fs-11) var(--mono);color:var(--t2);border:1px solid var(--line);border-radius:var(--r-sm);padding:4px 9px;white-space:nowrap}
+.grid-main{display:grid;grid-template-columns:1fr 340px;gap:var(--sp-6);align-items:stretch}
+.grid-rail{display:grid;grid-template-columns:1fr 500px;gap:var(--sp-6);align-items:stretch}
+.col{display:flex;flex-direction:column;gap:var(--sp-6);min-width:0}
+/* 0.0.29 两栏等高收口：grid-main 矮列末卡拉伸至底（①右栏/③通知栏），模块间距恒 12px 节奏
+   （列底留白会呈现为「模块间超大间隔」——issue #36 红框形态，末卡内收优于列底裸露空白）；
+   0.0.38 页滚位列例外：滚动容器内是内容流（卡高随内容），末卡拉伸会在内容尾部造死区 */
+.grid-main .col>.card:last-child{flex:1 1 auto}
+.grid-main .col.scrollhost>.card:last-child{flex:0 1 auto}
+/* 0.0.38 页滚位（issue #36 第八轮「每页至多一个滚动条」）：⑦主列容器滚承载全量数据
+   （①③ 曾用：① 0.0.38.1 改模块级滚动、③ 0.0.40 改 radio 分签，均退役），
+   其余区域一律自然高 + 服务端 topN 收敛；thin 滚动条收窄视觉占比 */
+.scrollhost{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+/* 0.0.38.1 ①左列改模块级滚动（用户钉面：模块整体零滚动条，至多列表体一条——列滚位退役）：
+   事件流卡吃余 + 卡体单滚（:has 锚卡，min-height:0 为收缩许可）；信号卡定高退出末卡拉伸
+   （:has 特异性 (2,4,0) 压过上方末卡拉伸 (0,3,0)）+ 表列 152 帽列表体单滚（thead 相对帽
+   容器吸顶）；窄/矮档退位块补 basis:auto 防基数 0 塌缩（0.0.36 r2 坑） */
+#page-overview .grid-main>.col:first-child>.card:has(>#ov-events){flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+#ov-events{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#page-overview .grid-main>.col:first-child>.card:has(>#ov-signals){flex:0 0 auto}
+#ov-signals .tbl-wrap{max-height:152px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+/* 0.0.39 ①右列待办卡：模块级滚动兜底（矮视口下右列需求 > 可用高时内容溢出卡界被裁——
+   末卡拉伸链 + 卡体单滚，行级内容全量可达；宽裕态拉伸吃余行后自然留白） */
+#page-overview .grid-main>.col:last-child>.card:has(>#ov-todos){display:flex;flex-direction:column;min-height:0}
+#ov-todos{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+/* 0.0.38.1 信息带模块化 + 高度预算：卡体 96 帽（thead+2 kchip 可视，超帽列表体滚）——
+   事件流主区归还（信息带 190→138；①信号 26 行极端态事件流卡体 67→174）；
+   空态紧凑（信息带内 .empty 呼吸减半，辅助面让位主区） */
+#page-overview .grid-2>.card>.card-b{max-height:96px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#page-overview .grid-2 .empty{padding:8px 12px}
+/* 信息带空态只留主句（tip 两行折行会顶破 96 帽出 10px 假滚；触发时机说明属低频，②页可找回） */
+#page-overview .grid-2 .empty .empty-tip{display:none}
+/* ── 卡片 ── */
+.card-h{display:flex;align-items:center;gap:var(--sp-4);padding:10px 14px;border-bottom:1px solid var(--line)}
+.card-h .ct{font-size:var(--fs-13);font-weight:600;letter-spacing:.2px;color:var(--t1)}
+.card-h .cm{margin-left:auto;font:500 var(--fs-11) var(--mono);color:var(--t3);display:flex;gap:var(--sp-3);align-items:center;white-space:nowrap}
+.card-b{padding:11px 14px}
+/* ── 徽章 / chips ── */
+.lv{font:700 var(--fs-10) var(--mono);padding:2px 6px;border-radius:var(--r-xs);letter-spacing:.5px;white-space:nowrap}
+.lv0{color:var(--t2);background:var(--holdbg);border:1px solid var(--holdln)}
+.lv1{color:var(--warn);background:var(--warnbg);border:1px solid var(--warnln)}
+.lv2{color:var(--acc2);background:var(--accbg);border:1px solid var(--accln)}
+.riskchip{font:600 var(--fs-10) var(--mono);color:var(--up2);background:color-mix(in srgb,var(--px-red) 13%,transparent);border:1px solid color-mix(in srgb,var(--px-red) 40%,transparent);padding:2px 6px;border-radius:var(--r-xs);white-space:nowrap;display:inline-flex;align-items:center}
+.tag{font-size:var(--fs-11);color:var(--t2);border:1px solid var(--line2);border-radius:var(--r-xs);padding:2px 7px;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:var(--sp-3);padding:2px 8px;border-radius:var(--r-xs);font-size:var(--fs-11);line-height:1.6;white-space:nowrap}
+.chip-up{color:var(--up2);background:var(--upbg);border:1px solid var(--upln)}
+.chip-warn{color:var(--warn);background:var(--warnbg);border:1px solid var(--warnln)}
+/* ── 事件流 ── */
+.ev{display:grid;grid-template-columns:36px 12px 1fr;gap:0 var(--sp-3);padding:7px 8px 8px 6px;border-radius:var(--r-md)}
+.ev-time{font:500 var(--fs-11) var(--mono);color:var(--t3);text-align:right;padding-top:2px}
+.ev-rail{position:relative}
+.ev-rail::before{content:'';position:absolute;left:50%;top:0;bottom:0;width:1px;background:color-mix(in srgb,var(--px-white) 7%,transparent)}
+.ev-dot{position:absolute;left:50%;top:7px;transform:translateX(-50%);width:7px;height:7px;border-radius:50%;background:var(--t4);box-shadow:0 0 0 3px var(--bg1)}
+.ev-top{display:flex;align-items:center;gap:var(--sp-3);flex-wrap:nowrap;overflow:hidden}
+.ev-stock{font-size:var(--fs-12);color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev-stock b{color:var(--t1);font:600 var(--fs-12) var(--mono)}
+.ev-name{font-size:var(--fs-12);color:var(--t3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:var(--sp-3)}
+.ev.risk{background:color-mix(in srgb,var(--px-red) 6%,transparent);border:1px solid color-mix(in srgb,var(--px-red) 22%,transparent)}
+.ev.risk .ev-dot{background:var(--up);box-shadow:0 0 0 3px var(--bg1),var(--glow-up)}
+.ev.risk .ev-name{color:var(--ev-risk-fg)}
+/* ── 表格 ── */
+.tbl{width:100%;border-collapse:collapse;table-layout:fixed}
+.tbl th{font-size:var(--fs-11);font-weight:500;color:var(--t3);text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.2px}
+.tbl td{font-size:var(--fs-13);color:var(--t2);padding:9px 12px;border-bottom:1px solid color-mix(in srgb,var(--px-white) 5%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.tbl tr:last-child td{border-bottom:none}
+.tbl td .num{color:var(--t1)}
+.tbl td.num,.tbl th.num{text-align:right}
+.tbl .code{color:var(--t2);font:600 var(--fs-12) var(--mono)}
+.sig{display:inline-flex;align-items:center;gap:var(--sp-3);font:600 var(--fs-12) var(--mono);letter-spacing:.2px}
+.sig .d{width:7px;height:7px;border-radius:50%;flex:none}
+.sig-sb{color:var(--up2)}
+.sig-sb .d{background:var(--up);box-shadow:var(--glow-up)}
+.sig-b{color:var(--up2)}
+.sig-b .d{background:var(--up)}
+.sig-h{color:var(--hold)}
+.sig-h .d{background:var(--hold)}
+.sig-s{color:var(--dn2)}
+.sig-s .d{background:var(--dn)}
+.sig-ss{color:var(--dn2)}
+.sig-ss .d{background:var(--dn);box-shadow:var(--glow-dn)}
+.dist-breach{color:var(--up2);font-weight:600}
+.dist-near{color:var(--warn)}
+.tbl-note{padding:8px 14px;font-size:var(--fs-11);color:var(--t4);border-top:1px solid var(--line)}
+/* ── 0.0.29 长表容器 → 0.0.38 定帽退役（issue #36 单滚动条治理：滚动统一归页滚位）；
+   类名保留承接 thead 吸顶（sticky 相对最近滚动祖先 = 各页滚位/文档视口）── */
+.tbl-wrap .tbl thead th{position:sticky;top:0;z-index:1;background:var(--bg1);border-bottom:1px solid var(--line2)}
+.tbl-wrap .tbl thead th.num{background:var(--bg1)}
+/* 操作列触点间距（≥8px 规约） */
+.tbl-act{display:flex;align-items:center;gap:var(--sp-4);flex-wrap:wrap}
+/* ④页 grid-rail 矮列单卡拉伸填满 + 卡体垂直居中（0.0.29 失衡收口；0.0.34 居中收窄到空态
+   ——有数据（如 2 行确认队列）时整卡居中致 71% 空带，改顶对齐） */
+#page-paper .grid-rail .col>.card{display:flex;flex-direction:column;flex-grow:1}
+#page-paper .grid-rail .col>.card .card-b{flex:1;display:flex;flex-direction:column}
+#page-paper .grid-rail .col>.card .card-b:has(>.empty){justify-content:center}
+/* ⑦页转录槽 0.0.38 定帽退役：转录查看由⑦主列页滚位承载（自然高全展开） */
+/* ②页会话观测空态引导行随流水线居中（壳层 loadmsg 语义不变） */
+#dg-session .loadmsg{text-align:center}
+/* ⑤页 0.0.38：页容器即页滚位——列表 + 详情纵向自然流，整页滚动为⑤唯一滚动条；
+   0.0.39 穿模家族修复见上方家族块（直子 flex:none；本区吃余项特例 1 0 auto 吃余不收缩） */
+#page-advice.on{overflow:auto;overscroll-behavior:contain}
+#page-advice>#advice-detail-2{flex:1 0 auto;min-height:0;display:flex;flex-direction:column}
+#advice-detail-2>.card{flex:1 1 auto;display:flex;flex-direction:column}
+#advice-detail-2>.card>.card-b{flex:1 1 auto}
+/* ③页 0.0.40：三区改 radio 平级分签——页滚位自 .screen 退役归 .subpanel（与②页同形态，
+   通用 .subtabs 规则链承高；0.0.38 的 screen 滚/grid-main 两栏规约同步退役） */
+/* 0.0.39 ③穿模修复 + 同构家族防御（用户生产核验钉面：事件表行叠印复核区/通知）——
+   .screen>*{min-height:0} 是 0.0.31 卡内滚时代的收缩许可，容器变滚位后反成病灶：
+   flex 收缩先于容器滚动，min-height:0 直子被压缩后表格 overflow visible 穿出叠印
+   下层模块。滚位/锁高 flex 容器的内容子项一律 flex:none（自然高，超高恒走容器滚动）；
+   ⑤吃余项特例 1 0 auto（吃余不收缩）；① flex-fill 直子不受影响（basis 0 无可缩）；
+   0.0.40 ③改分签后 .subpanel 子项已由通用规则覆盖，签条 .st-labels 入家族防御 */
+.subtabs .st-labels{flex:none}
+#page-stats #stats>*{flex:none}
+#page-advice.on>*{flex:none}
+.col.scrollhost>*{flex:none}
+.subtabs .subpanel>*{flex:none}
+/* ②页报告正文 0.0.38：卡自然高，滚动归 .subpanel 页滚位（详情全展开随签滚） */
+/* ── 0.0.31 一屏化 / 0.0.36 弹性充满 / 0.0.38 单滚动条 ──
+   视口锁链 main(flex:1)→.page.on(flex:1)→.screen(flex:1) 恒恰满视口余高（页脚贴底零死带）；
+   0.0.38 在链上收敛滚动：每页恰一个页滚位（.scrollhost / .subpanel / #page-advice.on /
+   #stats），滚位内全量自然流，滚位外区域服务端 topN 收敛——嵌套滚动（卡体滚/定帽滚/
+   泄压阀滚三层叠加）全退役 */
+/* 0.0.36：.screen 直子间距补齐——0.0.31-0.0.35 缺 gap 致 ①③④ 直子卡贴边（实测 0px，
+ * 违背全站 --sp-6 卡距节奏；⑤ 无 .screen 页不受影响，② 页签条与面板间同补） */
+.screen{display:flex;flex-direction:column;flex:1 1 auto;min-height:460px;gap:var(--sp-6)}
+.screen>*{min-height:0}
+/* 0.0.34：组合基座 display 归属显式化——grid-main 叠挂 .screen 时两基座类各设 display 且同
+   特异性 (0,1,0)，本块 .screen 的 flex 源序晚于 .grid-main 的 grid 级联必胜，0.0.31–0.0.33
+   期间 ①⑦ 两 .col 纵向堆叠、⑦ #audit 台账塌 0px 不可见；(0,2,0) 一行收口（§⑬ 无条件规则） */
+.grid-main.screen{display:grid}
+/* ⑥ 一屏化 0.0.38：#stats 容器即页滚位（双卡自然高，内容超出容器滚）；
+   直子 flex:none 归上方 0.0.39 穿模家族块 */
+#page-stats #stats{display:flex;flex-direction:column;flex:1 1 auto;min-height:460px;gap:var(--sp-6);overflow:auto;overscroll-behavior:contain}
+#page-stats #stats>*{min-height:0}
+.flex-fill{flex:1 1 0;min-height:0}
+.screen .col{min-height:0}
+/* 0.0.38 .grow 族整体退役（issue #36 单滚动条）：弹性充满链保留（页脚贴底），
+   但卡体滚动改由页滚位承载——grow 卡一律自然高随内容 */
+/* .feed-cap 定帽退役（0.0.38）：feed 流由服务端 topN 收敛，滚动归页滚位 */
+.subtabs{display:flex;flex-direction:column}
+.subtabs.flex-fill{min-height:0}
+.subtabs.screen .subpanels,.subtabs.flex-fill .subpanels{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.subtabs.screen .subpanels .subpanel,.subtabs.flex-fill .subpanels .subpanel{flex:1 1 auto;min-height:0}
+.subtabs .st-labels{display:flex;gap:var(--sp-2);border-bottom:1px solid var(--line)}
+.subtabs .st-labels input{position:absolute;opacity:0}
+.subtabs .st-labels label{padding:7px 14px;font-size:var(--fs-13);font-weight:600;color:var(--t3);cursor:pointer;
+  border:1px solid transparent;border-bottom:none;border-radius:var(--r-sm) var(--r-sm) 0 0;white-space:nowrap}
+.subtabs .st-labels label:hover{color:var(--t2);background:var(--bg2)}
+.subtabs .st-labels input:focus-visible+label{outline:2px solid var(--acc);outline-offset:2px}
+.subtabs .st-labels input:checked+label{color:var(--t1);background:var(--bg2);border-color:var(--line)}
+.subpanel{display:none}
+.subtabs .subpanels{min-height:0}
+/* 0.0.38：②工作台签 grid-2 自然高（拉伸退役）——subpanel 为页滚位，内容流滚动 */
+/* 0.0.36：④#paper 承接弹性链（block 缺省下内层 .subtabs.flex-fill 拿不到高度分配，
+   重数据日 subpanel 溢出一屏）——fragment 根 div 经 innerHTML 注入，链在壳层补；
+   r2 补 96px 下限：两张常驻表单卡（allocation/CA）全展开时 #paper 挤 0px 的兜底
+   （表单已改 details 默认折叠，此为第二道防线） */
+#paper{display:flex;flex-direction:column;min-height:0}
+.screen>#paper{min-height:96px}
+.subtabs:has(.st-labels input:nth-of-type(1):checked) .subpanels .subpanel:nth-of-type(1),
+.subtabs:has(.st-labels input:nth-of-type(2):checked) .subpanels .subpanel:nth-of-type(2),
+.subtabs:has(.st-labels input:nth-of-type(3):checked) .subpanels .subpanel:nth-of-type(3),
+.subtabs:has(.st-labels input:nth-of-type(4):checked) .subpanels .subpanel:nth-of-type(4){display:flex;flex-direction:column;gap:var(--sp-6);overflow:auto;overscroll-behavior:contain}
+/* ── 净值卡 ── */
+.nv-main{display:flex;align-items:baseline;gap:var(--sp-4);flex-wrap:nowrap}
+.nv-v{font:700 var(--fs-26)/1 var(--mono);color:var(--t1);letter-spacing:-.5px}
+.nv-sub{font-size:var(--fs-11);color:var(--t4);margin-top:6px}
+/* ── 系统状态 ── */
+/* 0.0.36 系统状态卡紧凑化：行内单行（名称+描述同行，desc 截断 title 兜底）+ 收紧行距 +
+   会话/队列尾注行并入 CC 行 title——①边栏三卡在 800px 档恒超预算，净高 300→~173px */
+.sys-row{display:grid;grid-template-columns:14px minmax(0,1fr) 56px 56px;align-items:center;gap:var(--sp-4);padding:5px 14px;border-bottom:1px solid color-mix(in srgb,var(--px-white) 5%,transparent)}
+.sys-row:last-child{border-bottom:none}
+.sys-l{display:flex;flex-direction:row;align-items:baseline;gap:var(--sp-3);min-width:0}
+.sys-name{font:600 var(--fs-12) var(--mono);color:var(--t1);white-space:nowrap}
+.sys-desc{font-size:var(--fs-11);color:var(--t4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sys-sched{font:500 var(--fs-11) var(--mono);color:var(--t3);text-align:right;overflow:hidden;text-overflow:ellipsis}
+.sys-st{display:flex;align-items:center;gap:var(--sp-3);font-size:var(--fs-12);justify-content:flex-end}
+.st-ok{color:var(--dn2)}
+.st-wait{color:var(--t3)}
+.sdot{width:7px;height:7px;border-radius:50%;flex:none}
+.sdot-ok{background:var(--dn);box-shadow:var(--glow-dn);animation:pu 2.2s ease-out infinite}
+.sdot-wait{background:var(--t4)}
+/* ── 待办 ── */
+.todo{display:flex;align-items:flex-start;gap:var(--sp-4);padding:9px 14px;border-bottom:1px solid color-mix(in srgb,var(--px-white) 5%,transparent)}
+.todo:last-child{border-bottom:none}
+.td-tx{flex:1;font-size:var(--fs-12);color:var(--t2);line-height:1.5}
+.td-tx b{color:var(--t1);font:600 var(--fs-12) var(--mono)}
+/* ── 晨报横条 ── */
+.kchip{display:inline-flex;align-items:center;gap:var(--sp-3);font-size:var(--fs-11);color:var(--t2);border:1px solid var(--line2);background:var(--bg2);border-radius:var(--r-sm);padding:4px 9px;white-space:nowrap}
+.kchip i{font:600 var(--fs-11) var(--mono);color:var(--t3);font-style:normal}
+.kchip b{font:600 var(--fs-12) var(--mono);color:var(--t1)}
+/* ── 页脚 ── */
+.card{background:var(--bg1);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-1);min-width:0}
+/* ── 输入区 ── */
+.inp{width:132px;height:34px;background:var(--inp-bg);border:1px solid var(--inp-bd);border-radius:var(--r-md);color:var(--t1);
+  font:600 var(--fs-13) var(--mono);padding:0 11px;outline:none}
+.inp:hover,.sel:hover{border-color:var(--accln)}
+.inp:disabled,.sel:disabled{opacity:.5;cursor:not-allowed;background:var(--bg2)}
+.inp,.sel{transition:border-color var(--dur-fast) var(--ease-std),box-shadow var(--dur-fast) var(--ease-std)}
+.sel{position:relative;width:max-content;min-width:150px;height:34px;background:var(--inp-bg);border:1px solid var(--inp-bd);border-radius:var(--r-md);
+  display:flex;align-items:center;white-space:nowrap;padding:0 28px 0 11px;font-size:var(--fs-13);color:var(--t1)}
+.btn{height:34px;padding:0 18px;border-radius:var(--r-md);border:none;font-size:var(--fs-13);font-weight:600;white-space:nowrap}
+.btn-pri{background:var(--btn-grad);color:var(--btn-fg);box-shadow:var(--sh-2)}
+.btn-pri{transition:filter var(--dur-fast) var(--ease-std),box-shadow var(--dur-fast) var(--ease-std)}
+.btn-pri:hover{filter:brightness(1.07)}
+.btn-pri:active{filter:brightness(.93)}
+/* ── 流水线 ── */
+.pipe{display:flex;padding:16px 26px 13px}
+.step{flex:1;display:flex;flex-direction:column;align-items:center;gap:var(--sp-4);position:relative;text-align:center}
+.step:not(:first-child)::before{content:'';position:absolute;top:14px;right:50%;width:100%;height:2px;border-radius:var(--r-xs)}
+.step.done::before{background:color-mix(in srgb,var(--px-green) 40%,transparent)}
+.step.cur::before{background:linear-gradient(90deg,color-mix(in srgb,var(--px-green) 40%,transparent),color-mix(in srgb,var(--px-blue) 85%,transparent))}
+.step.pend::before{background:var(--line)}
+.sc{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;z-index:1;
+  font:700 var(--fs-13) var(--mono);border:1.5px solid}
+.step.done .sc{color:var(--dn2);border-color:color-mix(in srgb,var(--px-green) 45%,transparent);background:var(--dnbg)}
+.step.cur .sc{color:var(--px-white);border-color:color-mix(in srgb,var(--px-blue) 90%,transparent);background:var(--step-cur-grad);box-shadow:0 0 0 5px color-mix(in srgb,var(--px-blue) 14%,transparent),var(--glow-acc)}
+.step.pend .sc{color:var(--t4);border-color:var(--line2);background:var(--bg2)}
+.sl{font-size:var(--fs-13);font-weight:600}
+.step.done .sl{color:var(--t2)}
+.step.cur .sl{color:var(--t1)}
+.step.pend .sl{color:var(--t3);font-weight:500}
+.ss{font-size:var(--fs-11);color:var(--t4);white-space:nowrap}
+.step.cur .ss{color:var(--acc2)}
+/* 意见板 */
+.opins{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-4);padding:12px 14px}
+.op{border:1px solid var(--line);background:var(--bg2);border-radius:var(--r-md);padding:8px 11px;min-width:0}
+.op-src{font:500 var(--fs-11) var(--mono);color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:var(--sp-3)}
+.spin{width:11px;height:11px;border:1.5px solid var(--line2);border-top-color:var(--acc);border-radius:50%;animation:rot 0.9s linear infinite;flex:none}
+@keyframes rot{to{transform:rotate(360deg)}}
+/* 裁决卡 */
+.verd{padding:14px}
+/* 报告区 */
+/* ── T2 建议卡 ── */
+.adv{border:1px solid var(--accln);box-shadow:var(--sh-1),0 0 0 4px color-mix(in srgb,var(--px-blue) 5%,transparent)}
+.adv-h{display:flex;align-items:center;gap:var(--sp-5);padding:12px 16px;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--px-blue) 9%,transparent),color-mix(in srgb,var(--px-blue) 2%,transparent))}
+.adv-id{font:600 var(--fs-11) var(--mono);color:var(--acc2);border:1px solid var(--accln);background:var(--accbg);border-radius:var(--r-xs);padding:2.5px 8px;letter-spacing:.3px}
+.adv-t{font-size:var(--fs-14);font-weight:700;letter-spacing:.3px}
+.adv-st{margin-left:auto;display:flex;gap:var(--sp-3);align-items:center}
+.adv-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-6);padding:14px 16px}
+.blk{border:1px solid var(--line);background:var(--bg2);border-radius:var(--r-md);padding:11px 13px;min-width:0}
+.bl{font-size:var(--fs-11);font-weight:600;color:var(--t3);letter-spacing:.5px;margin-bottom:8px}
+.quote{font-size:var(--fs-17);font-weight:700;color:var(--t1);letter-spacing:.5px;line-height:1.4}
+.quote::before{content:'「';color:var(--t4)}
+.quote::after{content:'」';color:var(--t4)}
+.bs{font-size:var(--fs-11);color:var(--t4);margin-top:7px;line-height:1.55}
+.diff{display:flex;align-items:center;gap:var(--sp-5)}
+.arr{font:700 var(--fs-14) var(--mono);color:var(--t4)}
+.bignum{font:700 var(--fs-26)/1 var(--mono);color:var(--t1);letter-spacing:-.3px}
+.bignum .u{font-size:var(--fs-12);font-weight:500;color:var(--t3);letter-spacing:0}
+.mini{font:600 var(--fs-12) var(--sans);padding:4px 12px;border-radius:var(--r-sm);
+  border:1px solid var(--line2);background:var(--bg3);color:var(--t2);white-space:nowrap;width:auto;cursor:pointer}
+.mini{transition:color var(--dur-fast) var(--ease-std),border-color var(--dur-fast) var(--ease-std),background-color var(--dur-fast) var(--ease-std)}
+.mini:hover{border-color:var(--accln);color:var(--acc2)}
+.mini:active{background:var(--bg2);color:var(--t1)}
+.adv-foot{display:flex;align-items:center;gap:var(--sp-5);padding:10px 16px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--px-white) 1.5%,transparent)}
+.adv-foot .warn-tx{font-size:var(--fs-12);color:var(--warn)}
+.adv-foot .fx{margin-left:auto;display:flex;gap:var(--sp-4)}
+.ch-note{margin:0 14px 13px;font-size:var(--fs-11);color:var(--t4);line-height:1.6;display:flex;gap:var(--sp-4);align-items:flex-start}
+.ch-note svg{flex:none;margin-top:2px}
+/* ── NR-2 横幅 ── */
+.legs{display:inline-flex;gap:var(--sp-3)}
+.leg{display:inline-flex;align-items:center;gap:var(--sp-2);font:600 var(--fs-10) var(--mono);padding:2.5px 6px;border-radius:var(--r-xs);border:1px solid;letter-spacing:0}
+.leg i{font-style:normal;font-weight:700;opacity:.9}
+/* 0.0.34：徽章格解除 nowrap——自适应列窄档时徽章竖排堆叠（.tbl td 默认 nowrap+ellipsis
+   会把超宽徽章整列裁没）；宽档仍单行 */
+.tbl td:has(>.leg){white-space:normal;line-height:2;padding-left:6px;padding-right:6px}
+.leg.filled{color:var(--up2);background:var(--upbg);border-color:var(--upln)}
+.leg.pending{color:var(--warn);background:var(--warnbg);border-color:var(--warnln)}
+.leg.expired{color:var(--t4);background:color-mix(in srgb,var(--px-white) 3%,transparent);border-color:var(--line)}
+.st{display:inline-flex;align-items:center;gap:var(--sp-3);font-size:var(--fs-12)}
+.st .d{width:6px;height:6px;border-radius:50%;flex:none}
+.st-hold{color:var(--t2)}
+.st-hold .d{background:var(--hold)}
+.st-open{color:var(--warn)}
+.st-open .d{background:var(--warn);box-shadow:var(--glow-warn)}
+.st-close{color:var(--t3)}
+.st-close .d{background:var(--t4)}
+.st.done{color:var(--dn2)}
+.st.failed,.st.abandoned{color:var(--up2)}
+.st.queued,.st.running{color:var(--t3)}
+.st.warn{color:var(--warn)}
+.st.holding{color:var(--t2)}
+.st.closed{color:var(--t3)}
+.tbl-note b{color:var(--t2);font-weight:600}
+/* 权益曲线 */
+.chip-neutral{color:var(--t3);border:1px solid var(--line);background:var(--bg2)}
+/* 绩效 */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-4)}
+.stats-4{grid-template-columns:repeat(4,1fr)}
+.stat{border:1px solid var(--line);background:var(--bg2);border-radius:var(--r-md);padding:10px 12px;min-width:0}
+.stat .k{font-size:var(--fs-11);color:var(--t3);white-space:nowrap}
+.stat .v{font:700 var(--fs-19)/1.2 var(--mono);color:var(--t1);margin-top:3px;letter-spacing:-.3px}
+.stat .v.dn{color:var(--dn2)}
+.stat .v small{font-size:var(--fs-11);font-weight:500;color:var(--t4);letter-spacing:0}
+.stat-note{font-size:var(--fs-11);color:var(--t4);margin-top:9px;line-height:1.6}
+
+/* ── 实装追加（原型外）── */
+.page{display:none}
+/* 0.0.36：激活页随 main(flex:1) 弹性充满——.screen flex-fill 链的传导层 */
+.page.on{display:flex;flex-direction:column;gap:var(--sp-6);flex:1 1 auto;min-height:0}
+.phase-post{color:var(--t2);border:1px solid var(--line2);background:var(--bg2)}
+.phase-closed{color:var(--t3);border:1px solid var(--line);background:var(--bg1)}
+.phase-lunch{color:var(--t2);border:1px solid var(--holdln);background:var(--bg2)}
+.pd-post,.pd-closed{background:var(--t4)}
+.pd-lunch{background:var(--hold)}
+.nr2{display:flex;align-items:center;gap:var(--sp-5);background:color-mix(in srgb,var(--px-red) 9%,transparent);border:1px solid var(--upln);
+  color:var(--nr2-fg);border-radius:var(--r-lg);padding:10px 14px;font-size:var(--fs-13);font-weight:500}
+.nr2 b{color:var(--nr2-fg-em)}
+.foot{border-top:1px solid var(--line);margin-top:var(--sp-6);padding:12px 22px;font-size:var(--fs-12);color:var(--t4);line-height:1.9;text-align:center}
+.adv-blk{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px;min-width:0}
+.adv-k{font-size:var(--fs-11);color:var(--t4);margin-bottom:6px;letter-spacing:.4px}
+.tbl td,.tbl th{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf{color:var(--up)}
+.nf{color:var(--dn)}
+tr.open td{background:var(--warnbg)}  /* ④建仓中行高亮（0.0.16 呈现层复用） */
+.loadmsg{color:var(--t4);font-size:var(--fs-12);padding:8px 2px}
+
+/* ── 0.0.15 fragment 语义类（panel.py 旧渲染器词表归位，全走 token）── */
+.muted{color:var(--t3);font-size:var(--fs-12);line-height:1.7;padding:4px 0}
+.ok{color:var(--dn2);font-size:var(--fs-12);padding:4px 0}
+.warn{color:var(--warn);font-size:var(--fs-12);line-height:1.7;padding:4px 0}
+.task-card{border:1px solid var(--line);background:var(--bg2);border-radius:var(--r-md);padding:10px 12px;margin:8px 0;font-size:var(--fs-13);color:var(--t2)}
+.task-card p{margin:2px 0}
+main h3{font-size:var(--fs-13);font-weight:600;color:var(--t1);margin:14px 0 6px;letter-spacing:.2px}
+.eq-svg{display:block;margin:0 auto}
+/* ── 0.0.15 列宽 SSOT（同属性列跨表同宽）── */
+.w-ts{width:118px}.w-code{width:88px}.w-num{width:84px}.w-kind{width:132px}
+.w-st{width:96px}.w-op{width:150px}.w-sup{width:128px}.w-batch{width:84px}.w-file{width:240px}
+.w-lv{width:56px}.w-n2{width:60px}.w-amt{width:105px}
+.w-seq{width:52px}.w-hash{width:176px}.w-stock{width:150px}.w-act{width:76px}
+
+/* ── 0.0.16 交互与可达性 ── */
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.inp:focus,.sel:focus{box-shadow:var(--sh-3);border-color:var(--accln)}
+.frm{display:flex;flex-direction:column;gap:var(--sp-6)}
+.frm-row{display:flex;align-items:center;gap:var(--sp-5);min-width:0}
+.frm-row label{flex:0 0 calc(100%/12);min-width:86px;font-size:var(--fs-12);color:var(--t3);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help}
+.frm-row .inp,.frm-row .sel{flex:1}
+.frm-tip{font-size:var(--fs-11);color:var(--t4);line-height:1.6}
+.dg-result{margin-top:10px}
+
+/* ── 0.0.18 P2 打磨 ── */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-6)}
+.svgs{display:flex;gap:var(--sp-6);align-items:flex-end;flex-wrap:wrap;margin:6px 0}
+.md-pre{white-space:pre-wrap;font-size:var(--fs-12);color:var(--t3);line-height:1.7;font-family:var(--mono)}
+.nr2-mini{font-size:var(--fs-12);color:var(--t3);border:1px solid var(--upln);
+  background:color-mix(in srgb,var(--px-red) 5%,transparent);border-radius:var(--r-md);padding:8px 12px;line-height:1.7}
+.nr2-mini b{color:var(--up2);font:700 var(--fs-11) var(--mono)}
+/* 报告 md 结构化渲染（_md_lite） */
+.md h1{font-size:var(--fs-16);font-weight:700;color:var(--t1);margin:14px 0 8px;letter-spacing:.3px}
+.md h2{font-size:var(--fs-14);font-weight:700;color:var(--t1);margin:12px 0 6px}
+.md h3,.md h4{font-size:var(--fs-13);font-weight:600;color:var(--t2);margin:10px 0 5px}
+.md p{font-size:var(--fs-13);color:var(--t2);line-height:1.75;margin:4px 0}
+.md ul{margin:4px 0 4px 18px;padding:0}
+.md li{font-size:var(--fs-13);color:var(--t2);line-height:1.7;margin:2px 0}
+.md pre{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px;
+  font:500 var(--fs-12) var(--mono);color:var(--t2);white-space:pre-wrap;margin:8px 0}
+.md .tbl td{font-size:var(--fs-12)}
+/* htmx 重载指示（①页试点 → 0.0.24 推广②③⑦；卡片请求期 .spin 显形） */
+.htmx-indicator{opacity:0;transition:opacity var(--dur-slow) var(--ease-std);flex:none}
+.card:has(.card-b.htmx-request) .htmx-indicator{opacity:1}
+/* 响应式（桌面优先；1180 双列、880 单列） */
+@media (max-width:1180px){
+  /* 0.0.31：窄屏解除一屏锁（单栏自然流页面滚动），一屏判据仅面向 ≥1180 桌面档；
+     0.0.36 视口锁改弹性充满后，解锁形态由 height:auto 换 flex:none（自然高） */
+  .screen,#page-stats #stats{flex:none;min-height:0}
+  /* 0.0.36 r2（review P0 修复）：充满链后代须一并退位——只解容器时 .flex-fill/
+     #advice-detail 等基数 0 项在 auto 高 flex 容器里只贡献 min-height（96px 下限甚至 0），
+     ①③④⑥⑦ 五页窄档实测大面积不可见/叠印（1000px 复现：grid-main/#paper/#audit 全 0 高）。
+     同媒体块内后置源序 + 更高特异性，桌面档零影响（.grow 族 0.0.38 退役、类零在场，
+     死选择器同步清除） */
+  .screen .flex-fill,#advice-detail,#page-stats #stats .grid-2{flex:none;min-height:0}
+  /* 0.0.38.1：①事件流吃余卡同链退位（basis:auto 自然高；:has 特异性压制下方 1181 桌面规则） */
+  #page-overview .grid-main>.col:first-child>.card:has(>#ov-events){flex:0 1 auto}
+  .grid-main,.grid-rail{grid-template-columns:1fr}
+  .grid-2{grid-template-columns:1fr}
+  #page-diagnosis .grid-2{grid-template-columns:1fr}
+}
+@media (max-width:880px){
+  .grid-main,.grid-rail{grid-template-columns:1fr}
+  .stats-4{grid-template-columns:repeat(2,1fr)}
+  .tabs{overflow-x:auto;scrollbar-width:none}
+  main{padding:14px 14px 12px}
+  .top{padding:0 12px}
+  .foot{line-height:1.8}
+}
+/* 0.0.38 极矮视口退位（≤760 高，桌面宽档）：右列 topN 收敛卡仍可能超出可用高——
+   弹性链整体退位走自然流，body 滚动成为全页唯一滚动条（与 ≤1180 窄档同构；
+   页滚位容器高随内容自然高，overflow 不触发，无需显式退）；
+   0.0.38.1 ①事件流吃余卡同步退位（窄档块同款坑位） */
+@media (max-height:760px){
+  .screen,#page-stats #stats{flex:none;min-height:0}
+  .screen .flex-fill,#advice-detail,#page-stats #stats .grid-2{flex:none;min-height:0}
+  #page-overview .grid-main>.col:first-child>.card:has(>#ov-events){flex:0 1 auto}
+}
+
+
+/* ── 0.0.19 c5：panel fragment 类化（收编 inline style）── */
+.chips{display:flex;gap:var(--sp-3);flex-wrap:wrap;margin:var(--sp-2) 0}
+.slot-h{margin:var(--sp-5) 0 var(--sp-2);font-size:var(--fs-13);font-weight:600;color:var(--t2)}
+.note{margin-bottom:var(--sp-4)}
+.note-b{display:flex;gap:var(--sp-5);align-items:flex-start}
+.note-ico{flex:none;margin-top:2px}
+.note-ico path{stroke:var(--t3)}
+.note-main{flex:1;min-width:0}
+.note-time{font-size:var(--fs-11);color:var(--t4)}
+.note-title{font-size:var(--fs-13);font-weight:600}
+.note-text{font-size:var(--fs-12);color:var(--t2)}
+.pipe-dense{display:flex;gap:var(--sp-2);flex-wrap:wrap}
+.opins-dense{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:var(--sp-4)}
+.h3-tight{margin:var(--sp-5) 0 var(--sp-3)}
+.verd-box{margin-top:var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);padding:var(--sp-5)}
+/* ── 0.0.37 裁决卡强视觉（对齐原型 diagnosis.html：降档横幅/终判大字/分歧三格/置信帽 track）── */
+.v-row{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-5)}
+.v-k{font-size:var(--fs-11);color:var(--t3);letter-spacing:.4px}
+.v-init{font:600 var(--fs-14) var(--mono);color:var(--hold);display:inline-flex;align-items:center;gap:var(--sp-3)}
+.v-init .d{width:8px;height:8px;border-radius:50%;background:var(--hold)}
+.dg{display:flex;align-items:center;gap:var(--sp-5);margin:var(--sp-5) 0;padding:8px 12px;border-radius:var(--r-md);
+  background:var(--upbg);border:1px solid var(--upln)}
+.dg-arr{font:700 var(--fs-14) var(--mono);color:var(--up2);line-height:1}
+.dg-tx{font:600 var(--fs-12) var(--mono);color:var(--up2);letter-spacing:.2px}
+.dg-sub{font-size:var(--fs-11);color:var(--t3);margin-top:1px}
+.v-final{display:flex;align-items:baseline;gap:var(--sp-6);flex-wrap:nowrap}
+.v-word{font:700 var(--fs-26)/1.1 var(--mono);letter-spacing:1px;color:var(--t1)}
+.v-word.up{color:var(--up2);text-shadow:0 0 22px color-mix(in srgb,var(--px-red) 35%,transparent)}
+.v-word.dn{color:var(--dn2);text-shadow:0 0 22px color-mix(in srgb,var(--px-green) 35%,transparent)}
+.v-word.hd{color:var(--hold)}
+.v-meta{font:500 var(--fs-11) var(--mono);color:var(--t3)}
+.buckets{display:flex;gap:var(--sp-4);margin-top:var(--sp-6)}
+.bk{flex:1;border:1px solid var(--line);background:var(--bg2);border-radius:var(--r-md);padding:8px 10px;text-align:center;min-width:0}
+.bk-v{font:700 var(--fs-17) var(--mono);color:var(--t1)}
+.bk-k{font-size:var(--fs-11);color:var(--t3);margin-top:1px}
+.bk.hot .bk-v{color:var(--warn)}
+.capbar{margin-top:var(--sp-6)}
+.capbar .v-k{display:flex;justify-content:space-between;margin-bottom:6px}
+.capbar .v-k b{font:600 var(--fs-11) var(--mono);color:var(--t2)}
+.track{position:relative;height:8px;border-radius:var(--r-xs);background:var(--bg3);border:1px solid var(--line)}
+.fill{position:absolute;left:0;top:0;bottom:0;border-radius:var(--r-xs);
+  background:linear-gradient(90deg,color-mix(in srgb,var(--px-green) 55%,transparent),color-mix(in srgb,var(--px-green) 85%,transparent))}
+.capmark{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--warn);border-radius:var(--r-xs);
+  box-shadow:0 0 6px color-mix(in srgb,var(--px-amber) 60%,transparent)}
+.nv-chips{display:flex;gap:var(--sp-4);margin:var(--sp-3) 0 var(--sp-4)}
+.w-sess-ts{width:118px}.w-uuid{width:136px}.w-task{width:200px}.w-tok{width:90px}.w-usd{width:90px}
+
+/* ── 0.0.24 整体设计升级 ── */
+/* 空态三分：loadmsg=index.html 初始壳专属；.empty=服务端数据空态（主句+tip 引导） */
+.empty{color:var(--t3);font-size:var(--fs-12);line-height:1.7;text-align:center;padding:18px 12px}
+.empty .empty-tip{display:block;color:var(--t4);font-size:var(--fs-11);margin-top:var(--sp-2)}
+.empty a{font-size:var(--fs-11)}
+/* briefing/通知聚合折叠（原生 details，零 JS） */
+.brief-fold{margin-top:var(--sp-3)}
+.brief-sum{font-size:var(--fs-12);color:var(--t3);cursor:pointer;list-style:none;
+  border:1px solid var(--line);border-radius:var(--r-sm);padding:var(--sp-2) var(--sp-4);
+  display:inline-block;transition:color var(--dur-fast) var(--ease-std)}
+.brief-sum::-webkit-details-marker{display:none}
+.brief-fold[open] .brief-sum{color:var(--t2)}
+/* ④确认/驳回操作组（拉开误触距离） */
+.opgrp{display:flex;gap:var(--sp-5);justify-content:flex-end}
+/* ⑦归档日期带 + 转录槽（类化收编 inline） */
+.chip-row{display:flex;gap:var(--sp-3);flex-wrap:wrap;margin-bottom:var(--sp-4)}
+.transcript-slot{margin-top:var(--sp-5)}
+/* 0.0.34：转录槽空态不占位（空栏不预留空白）；0.0.38 槽挪⑦主列页滚位，
+   「查看」注入后自然高随主列内容流滚动 */
+.transcript-slot:empty{display:none}
+.mini.on{border-color:var(--accln);color:var(--acc2)}
+/* 0.0.34：卡头主标题溢出保护（转录卡长名等场景防越出卡框） */
+.card-h .ct{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 0.0.34：表内文本链接触点扩高（负边距补偿不推高行；.mini 按钮自带触点不动） */
+.tbl td a:not(.mini){display:inline-block;padding:3px 0;margin:-3px 0}
+/* 0.0.34：服务端空态在拉伸卡内垂直居中（④确认队列等；沿 ④ rail 卡先例）。适用条件：卡
+   具备拉伸链（卡 flex 列 + card-b flex:1）才有可分配空间——内容高卡不适用，勿期待居中 */
+.card-b:has(>.empty){display:flex;flex-direction:column;justify-content:center}
+/* 0.0.34：②页左栏表单卡在两栏等高拉伸下垂直居中（591px 底部空白转对称呼吸）——先补拉
+   伸骨架（沿 ⑥ stats 先例：卡 flex 列 + card-b flex:1），:has 居中才有空间可分配 */
+#page-diagnosis .grid-2>.card{display:flex;flex-direction:column}
+#page-diagnosis .grid-2>.card>.card-b{flex:1 1 auto}
+#dg-form:has(>form){display:flex;flex-direction:column;justify-content:center}
+/* ①事件流/待办行可导航（hash 路由跳转，零 JS 新增） */
+.ev-link{display:block;color:inherit;border-radius:var(--r-md)}
+.todo-link{color:inherit}
+.todo-link:hover{color:var(--t1)}
+/* mech_risk 两档视觉（字符串钉面不变，类名分级） */
+.riskchip.sev-hi{color:var(--up2);background:color-mix(in srgb,var(--px-red) 16%,transparent);
+  border-color:color-mix(in srgb,var(--px-red) 48%,transparent)}
+.riskchip.sev-md{color:var(--warn);background:var(--warnbg);border-color:var(--warnln)}
+/* ②页表单列收窄（.grid-2 本体不动；表单实宽 ~400px）——须裹 min-width 门（0.0.34：
+   本规则源序晚于 ≤1180 塌缩块且同特异性，裸置会级联压过断点单栏塌缩） */
+@media (min-width:1181px){
+  #page-diagnosis .grid-2{grid-template-columns:400px 1fr}
+}
+/* 页脚 API 长串防溢出规则 0.0.36 随 <code> 清单删除退役 */
+
+/* 动效尊重：reduced-motion 下关脉冲与过渡 */
+@media (prefers-reduced-motion:reduce){
+  .pd-live,.sdot-ok,.spin{animation:none}
+  .tab,.btn-pri,.mini,.inp,.sel,a,.htmx-indicator{transition:none}
+}
+</style>
+</head>
+<body hx-ext="sse" sse-connect="/api/stream">
+<header class="top">
+  <div class="brand"><svg width="18" height="18" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" style="fill:var(--bg3)"/><path d="M7 22 L13 14 L17 18 L25 9" style="stroke:var(--up)" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9 H25 V14" style="stroke:var(--up)" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Stock Trading Agent</div>
+  <nav class="tabs" role="tablist" aria-label="面板七页">
+<button class="tab" role="tab" data-page="overview" onclick="location.hash='#/overview'">① 今日总览</button>
+<button class="tab" role="tab" data-page="diagnosis" onclick="location.hash='#/diagnosis'">② 诊股工作台</button>
+<button class="tab" role="tab" data-page="monitor" onclick="location.hash='#/monitor'">③ 盯盘事件与 T2 复核</button>
+<button class="tab" role="tab" data-page="paper" onclick="location.hash='#/paper'">④ 模拟盘</button>
+<button class="tab" role="tab" data-page="advice" onclick="location.hash='#/advice'">⑤ 建议卡库</button>
+<button class="tab" role="tab" data-page="stats" onclick="location.hash='#/stats'">⑥ 后验战绩</button>
+<button class="tab" role="tab" data-page="audit" onclick="location.hash='#/audit'">⑦ 审计与预算</button>
+  </nav>
+  <div class="top-r" id="topbar-r" hx-get="/api/panel/phase" hx-trigger="load, every 180s, sse:status" hx-swap="innerHTML"></div>
+  <span id="busy" class="metachip" hidden><span class="spin"></span> 数据加载中</span>
+  <span id="global-err" class="riskchip" role="status" aria-live="polite" hidden></span>
+</header>
+<main>
+<section class="page" id="page-overview" data-page="overview">
+<div class="hero"><div><h1>今日总览</h1><div class="sub" id="ov-sub">加载中……</div></div>
+<div class="hero-r" id="ov-hero-r" hx-get="/api/panel/topbar" hx-trigger="load, every 180s, sse:status, sse:multi" hx-swap="innerHTML"></div></div>
+<div class="screen"><!-- 0.0.38.1：左列零列滚——事件流卡体吃余单滚 + 信号卡定帽列表体单滚（模块级滚动，模块整体零滚动条）| 右列与信息带 topN 收敛自然高；弹性充满恒一屏 -->
+  <div class="grid-main flex-fill">
+  <div class="col">
+    <div class="card"><div class="card-h"><span class="ct">今日事件流</span><span class="cm" id="ov-ev-count"></span><span class="htmx-indicator spin"></span></div>
+      <div class="card-b" id="ov-events" hx-get="/api/panel/overview" hx-trigger="load, every 180s, sse:monitor, sse:multi" hx-swap="innerHTML"><div class="loadmsg">加载中……</div></div></div>
+    <div class="card"><div class="card-h"><span class="ct">在册信号卡</span><span class="cm" title="adjudicate 产出 · 盘中结论以收盘复核为准（R9）；距止损需现价源（paper last_price / 盘中 facts.price），无价显 —；排序 breach 置顶">adjudicate 产出 · 盘中结论以收盘复核为准</span><span class="htmx-indicator spin"></span></div>
+      <div class="card-b" id="ov-signals" hx-get="/api/panel/signals" hx-trigger="load, every 180s, sse:signals, sse:multi" hx-swap="innerHTML"><div class="loadmsg">加载中……</div></div></div>
+  </div>
+  <div class="col"><!-- 序对齐原型右栏：净值/系统/待办——待办 topN 收敛，末卡拉伸吃余 -->
+    <div class="card"><div class="card-h"><span class="ct">模拟盘净值</span><span class="cm" title="初始 1.0000 · 含费用与滑点 · 模拟绩效为假设性推演">含费用与滑点</span><span class="htmx-indicator spin"></span></div>
+      <div class="card-b" id="ov-nav" hx-get="/api/panel/navcard" hx-trigger="load, every 180s, sse:paper, sse:multi" hx-swap="innerHTML"><div class="loadmsg">加载中……</div></div></div>
+    <div class="card"><div class="card-h"><span class="ct">系统状态</span><span class="cm" title="launchd 三槽（monitor/outlook/postmortem）· 并存收编不替代">launchd 三槽调度</span><span class="htmx-indicator spin"></span></div>
+      <div class="card-b" id="ov-sys" hx-get="/api/panel/syscard" hx-trigger="load, every 180s, sse:status, sse:multi" hx-swap="innerHTML"><div class="loadmsg">加载中……</div></div></div>
+    <div class="card"><div class="card-h"><span class="ct">今日待办</span><span class="cm" id="ov-todo-count"></span><span class="htmx-indicator spin"></span></div>
+      <div class="card-b" id="ov-todos" hx-get="/api/panel/todos" hx-trigger="load, every 180s, sse:decisions, sse:paper, sse:multi" hx-swap="innerHTML"><div class="loadmsg">加载中……</div></div></div>
+  </div>
+  </div>
+  <div class="grid-2"><!-- 底部信息带：日历+晨报横排（topN 收敛自然高），原型底部条对齐 -->
+    <div class="card"><div class="card-h"><span class="ct">事件日历</span><span class="cm" id="ov-cal-cm" title="披露/解禁/公告 · 诊股 evidence 聚合">披露 / 解禁 / 公告</span><span class="htmx-indicator spin"></span></div>
+      <div class="card-b" id="ov-calendar" hx-get="/api/panel/calendar" hx-trigger="load, every 180s, sse:signals, sse:multi" hx-swap="innerHTML"><div class="loadmsg">加载中……</div></div></div>
+    <div class="card"><div class="card-h"><span class="ct">晨报 / 复盘行动项</span><span class="cm" title="briefing 投影 · 正文折叠">briefing 投影</span><span class="htmx-indicator spin"></span></div>
+      <div class="card-b" id="ov-brief" hx-get="/api/panel/briefing" hx-trigger="load, every 180s, sse:briefing, sse:multi" hx-swap="innerHTML"><div class="loadmsg">加载中……</div></div></div>
+  </div>
+</div></section>
+<section class="page" id="page-diagnosis" data-page="diagnosis">
+<div class="hero"><div><h1>诊股工作台</h1><div class="sub" title="五段流水线经本机 CC 大脑 · LLM 只产意见 · 聚合一律确定性裁决（NR-1 重裁决 · NR-3 断言器前置）">LLM 只产意见 · 聚合确定性裁决</div></div>
+<div class="hero-r" id="dg-hero-r" hx-get="/api/panel/dgmeta" hx-trigger="load, every 180s, sse:decisions, sse:multi" hx-swap="innerHTML"></div></div>
+<div class="subtabs screen"><!-- 0.0.31 一屏化：工作台/报告档案分签（radio 零 JS，htmx 契约不动） -->
+  <div class="st-labels">
+    <input type="radio" name="dg-st" id="dg-st-1" checked><label for="dg-st-1">工作台</label>
+    <input type="radio" name="dg-st" id="dg-st-2"><label for="dg-st-2">报告档案</label>
+  </div>
+  <div class="subpanels">
+    <div class="subpanel">
+      <div class="grid-2">
+        <div class="card"><div class="card-h"><span class="ct">发起诊股</span><span class="cm" title="六 kind 白名单（第七 kind monitor_review 经③页事件表触发）">六 kind 白名单</span></div>
+          <div class="card-b" id="dg-form" hx-get="/api/panel/dgform" hx-trigger="load" hx-swap="innerHTML"><div class="loadmsg">加载中……</div></div></div>
+        <div class="col">
+        <div class="card"><div class="card-h"><span class="ct">会话任务</span><span class="cm" id="dg-task-meta"></span><span class="htmx-indicator spin"></span></div>
+          <div class="card-b" id="dg-task" hx-get="/api/panel/tasks" hx-trigger="load, every 5s [panelActive('diagnosis')], sse:queue, sse:multi" hx-swap="innerHTML"><div class="loadmsg">加载中……</div></div></div>
+        <div class="card"><div class="card-h"><span class="ct">会话观测</span><span class="cm">五段进度 · 双轨意见板 · 裁决卡</span></div>
+          <div class="card-b" id="dg-session"><div class="pipe pipe-dense"><div class="step pend"><div class="sc">1</div><div class="sl">取证据</div><div class="ss num">待启动</div></div><div class="step pend"><div class="sc">2</div><div class="sl">证据包</div><div class="ss num">待启动</div></div><div class="step pend"><div class="sc">3</div><div class="sl">出意见</div><div class="ss num">待启动</div></div><div class="step pend"><div class="sc">4</div><div class="sl">裁决</div><div class="ss num">待启动</div></div><div class="step pend"><div class="sc">5</div><div class="sl">报告</div><div class="ss num">待启动</div></div></div><div class="loadmsg">提交任务后于此观测五段推进（真实 CC 会话）。</div></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="subpanel">
+      <div class="card"><div class="card-h"><span class="ct">报告档案</span><span class="cm" title="vibe-stock reports 目录 · 04 规约结构 · 免责段必含">04 规约 · 免责段必含</span><span class="htmx-indicator spin"></span></div>
+        <div class="card-b" id="dg-reports" hx-get="/api/panel/reports" hx-trigger="load, every 180s, sse:reports, sse:multi" hx-swap="innerHTML"><div class="loadmsg">加载中……</div></div></div>
+      <div id="dg-report-body"></div>
+    </div>
+  </div>
+</div></section>
+<section class="page" id="page-monitor" data-page="monitor">
+<div class="hero"><div><h1>盯盘事件与 T2 复核</h1><div class="sub" title="watch.py 机械判据族 · 盘中只读、永不写 signals.json（R8）">机械判据盯盘 · 零 LLM</div></div>
+<div class="hero-r" id="mo-hero-r" hx-get="/api/panel/mometa" hx-trigger="load, every 180s, sse:status, sse:multi" hx-swap="innerHTML"></div></div>
+<div class="subtabs screen"><!-- 0.0.40：事件表/复核区/通知三平级分签（radio 零 JS 复用②页范式；三块 htmx 契约零改，滚动归 .subpanel 页滚位；跨签注入按钮带 before-request 切签） -->
+  <div class="st-labels">
+    <input type="radio" name="mo-st" id="mo-st-1" checked><label for="mo-st-1">盘中事件表</label>
+    <input type="radio" name="mo-st" id="mo-st-2"><label for="mo-st-2">T2 复核区</label>
+    <input type="radio" name="mo-st" id="mo-st-3"><label for="mo-st-3">通知预览（历史重放）</label>
+  </div>
+  <div class="subpanels">
+    <div class="subpanel">
+<div class="card"><div class="card-h"><span class="ct">盘中事件表</span><span class="cm" title="T0 机械事实 · 短语措辞限定「复核」（R7）· 盯盘轮询零 LLM · 盘中结论以收盘复核为准（R9）">T0 机械事实</span><span class="htmx-indicator spin"></span></div>
+  <div class="card-b" id="mo-events" hx-get="/api/panel/events" hx-trigger="load, every 180s, sse:monitor, sse:multi" hx-swap="innerHTML"><div class="loadmsg">加载中……</div></div></div>
+    </div>
+    <div class="subpanel"><!-- 0.0.37 默认态自动注入最新待复核建议卡（无卡时服务端回空态卡）；事件表详情/复核仍按原链注入并自动切签 -->
+<div id="advice-detail" hx-get="/api/panel/advice-detail/latest?mount=mo" hx-trigger="load" hx-swap="innerHTML"><div class="card"><div class="card-h"><span class="ct">T2 复核区</span><span class="cm" title="NR-1 重裁决：重放过门意见 + 机械覆写 risk，LLM 只补 rationale">NR-1 · 原命令重裁决</span></div><div class="card-b"><div class="loadmsg">加载中……</div></div></div></div>
+    </div>
+    <div class="subpanel">
+<div class="card"><div class="card-h"><span class="ct">通知预览（历史重放）</span><span class="cm" id="mo-notif-meta" title="osascript 通道 · 只读">osascript 通道 · 只读</span><span class="htmx-indicator spin"></span></div>
+  <div class="card-b" id="mo-notif" hx-get="/api/panel/notifications" hx-trigger="load, every 180s, sse:monitor, sse:multi" hx-swap="innerHTML"><div class="loadmsg">加载中……</div></div></div>
+    </div>
+  </div>
+</div>
+</section>
+<section class="page" id="page-paper" data-page="paper">
+<div class="hero"><div><h1>模拟盘</h1><div class="sub" title="paper 引擎 · 静态费用栈 · 严格穿价撮合 + 逐笔人工确认 · 撮合零 LLM">严格穿价撮合 · 逐笔人工确认 · 零 LLM</div></div>
+<div class="hero-r"><span class="metachip">台账 append-only · hash 链</span></div></div>
+<div class="nr2" title="NR-2 红线：模拟盘永不接真实下单接口（含券商 API 直连与委托报文任何形态），与实盘物理隔离——本系统不下单、不改单、不撤单"><b>NR-2</b> 模拟盘永不接真实下单接口，与实盘物理隔离。</div>
+<div class="screen"><!-- 0.0.31 一屏化：#paper fragment 内部分签（账户持仓|逐笔与曲线|公司行动），CA 表单折叠条常驻；0.0.32 增 allocation 导入折叠条 -->
+<div id="paper" class="flex-fill" hx-get="/api/panel/paper" hx-trigger="load, every 180s, sse:paper, sse:multi" hx-swap="innerHTML"><div class="loadmsg">加载中……</div></div>
+<div id="paper-alloc" hx-get="/api/panel/paper/alloc-form" hx-trigger="load" hx-swap="innerHTML"><div class="loadmsg">加载中……</div></div>
+<div id="paper-ca" hx-get="/api/panel/paper/ca-form" hx-trigger="load" hx-swap="innerHTML"><div class="loadmsg">加载中……</div></div>
+</div></section>
+<section class="page" id="page-advice" data-page="advice">
+<div class="hero"><div><h1>建议卡库</h1><div class="sub" title="monitor-advice/1 · 卡面落盘脱敏（NR-5/R2 豁免面：落盘为百分比与档位词，面板呈现态给原值）">卡面落盘脱敏 · 面板呈现态给原值</div></div>
+<div class="hero-r"><span class="metachip" title="候选动作 · vibe-stock/04 五档分类学措辞">候选动作 · 五档措辞</span></div></div>
+<div id="advice" hx-get="/api/panel/advice" hx-trigger="load, every 180s, sse:advice, sse:decisions, sse:multi" hx-swap="innerHTML"><div class="loadmsg">加载中……</div></div>
+<div id="advice-detail-2"><div class="card"><div class="card-h"><span class="ct">T2 建议卡详情</span><span class="cm" title="NR-1 重裁决：重放过门意见 + 机械覆写 risk，LLM 只补 rationale">NR-1 · 原命令重裁决</span></div><div class="card-b"><p class="empty">尚未选择建议卡。<span class="empty-tip">点击上方代码列查看详情。</span></p></div></div></div></section>
+<section class="page" id="page-stats" data-page="stats">
+<div class="hero"><div><h1>后验战绩</h1><div class="sub" title="全样本登记含亏损 · 不挑样对比 · MIN_SAMPLES=30">全样本登记含亏损 · 样本 &lt;30 只观察不记分</div></div>
+<div class="hero-r"><span class="metachip" title="ledger 以 agent: 前缀区分提交流，独立画像互不合并">按提交流分档案</span></div></div>
+<div id="stats" hx-get="/api/panel/stats" hx-trigger="load, every 180s, sse:decisions, sse:multi" hx-swap="innerHTML"><div class="loadmsg">加载中……</div></div></section>
+<section class="page" id="page-audit" data-page="audit">
+<div class="hero"><div><h1>审计与预算</h1><div class="sub" title="decisions hash 链防篡改 · 预算双口径记账（token + 等效 USD，F-34）">hash 链防篡改 · 预算双口径 · L2 总闸</div></div>
+<div class="hero-r" id="au-hero-r" hx-get="/api/panel/aumeta" hx-trigger="load, every 180s, sse:decisions, sse:multi" hx-swap="innerHTML"></div></div>
+<div class="grid-main screen"><!-- 0.0.38：主栏=台账+会话+转录（页滚位全量流）· 边栏=总闸/归档（topN 收敛恒可见） -->
+  <div class="col scrollhost">
+    <div id="audit" hx-get="/api/panel/audit" hx-trigger="load, every 180s, sse:decisions, sse:budget, sse:multi" hx-swap="innerHTML"><div class="loadmsg">加载中……</div></div>
+    <div class="card"><div class="card-h"><span class="ct">会话登记</span><span class="cm" id="au-sess-cm" title="sessions.json · 三件套互查">三件套互查</span><span class="htmx-indicator spin"></span></div>
+      <div class="card-b" id="au-sessions" hx-get="/api/panel/sessions" hx-trigger="load, every 180s, sse:decisions, sse:multi" hx-swap="innerHTML"><div class="loadmsg">加载中……</div></div></div>
+    <div id="au-transcript" class="transcript-slot"></div>
+  </div>
+  <div class="col">
+    <div id="l2-settings" hx-get="/api/panel/l2" hx-trigger="load, every 180s, sse:decisions, sse:multi" hx-swap="innerHTML"><div class="loadmsg">加载中……</div></div>
+    <div class="card"><div class="card-h"><span class="ct">归档索引</span><span class="cm" id="au-arch-cm" title="agent/audit/ · 三件套互查">三件套互查</span><span class="htmx-indicator spin"></span></div>
+      <div class="card-b" id="au-archive" hx-get="/api/panel/audit-archive" hx-trigger="load, every 180s, sse:decisions, sse:multi" hx-swap="innerHTML"><div class="loadmsg">加载中……</div></div></div>
+  </div>
+</div></section>
+</main>
+<footer class="foot">Stock Trading Agent · 模拟盘<b>永不接真实下单</b> · 输出仅供研究参考，<b>不构成投资建议</b> · 模拟绩效为假设性推演 · AI 生成 · 用户复核前置</footer>
+<script>
+(function(){
+  var tabs=[].slice.call(document.querySelectorAll('.tab'));
+  function activate(){
+    var h=(location.hash||'#/overview').replace('#/','');
+    if(!document.getElementById('page-'+h))h='overview';
+    tabs.forEach(function(t){
+      var on=t.dataset.page===h;
+      t.classList.toggle('on',on);
+      t.setAttribute('aria-selected',on?'true':'false');
+    });
+    document.querySelectorAll('.page').forEach(function(s){s.classList.toggle('on',s.dataset.page===h)});
+    window.scrollTo(0,0);
+    // 0.0.34：880 档 tabs 横滚时把 active 页签滚进可视区（此前 ⑥⑦ 在条末不可见）
+    var onTab=document.querySelector('.tab.on');
+    if(onTab&&onTab.scrollIntoView){try{onTab.scrollIntoView({inline:'center',block:'nearest'});}catch(e){}}
+  }
+  window.addEventListener('hashchange',activate);
+  activate();
+  // 隐藏页轮询门控（条件只作用于 every 定时器；SSE 事件照推）
+  window.panelActive=function(p){
+    var on=document.querySelector('.page.on');
+    return !!on&&on.dataset.page===p;
+  };
+  // 全局忙灯：任意 htmx 请求期显形（置于 #topbar-r 之外防被 innerHTML 刷新吞掉）
+  var busy=document.getElementById('busy'),n=0;
+  function syncBusy(){if(busy)busy.hidden=n<=0}
+  document.body.addEventListener('htmx:beforeRequest',function(){n++;syncBusy()});
+  document.body.addEventListener('htmx:afterRequest',function(){n=Math.max(0,n-1);syncBusy()});
+  // 全局错误条：请求/网络错误显示，任一 swap 成功后隐藏（三态完备之错误态）。
+  // 已换入局部错误卡的 HTML 响应不再叠全局 chip（responseError 在 swap 之后发）。
+  var err=document.getElementById('global-err');
+  function showErr(e){
+    var ct=String((e.detail&&e.detail.xhr&&e.detail.xhr.getResponseHeader('content-type'))||'');
+    if(ct.indexOf('text/html')>=0)return;
+    var code=(e.detail&&e.detail.xhr&&e.detail.xhr.status)||'网络';
+    if(err){err.textContent='数据通道异常（HTTP '+code+'）· 显示可能过期';err.hidden=false;}
+  }
+  document.body.addEventListener('htmx:responseError',showErr);
+  document.body.addEventListener('htmx:sendError',showErr);
+  document.body.addEventListener('htmx:afterSwap',function(){
+    if(err&&!err.hidden)err.hidden=true;
+  });
+})();
+</script>
+</body>
+</html>
